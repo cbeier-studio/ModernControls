@@ -1,5 +1,7 @@
 # ModernControls
 
+![ModernControls banner](https://github.com/user-attachments/assets/99d84704-5a23-451e-bbdd-7bf6d8860dcd)
+
 A modern, themeable, HiDPI-aware UI component library for **Lazarus / Free Pascal (LCL)** featuring **90 design-time and runtime components**, centralized light/dark theming, data-aware editors, rich text editing, and zero external library dependencies.
 
 [![Lazarus](https://img.shields.io/badge/Lazarus-4.8%2B-blue)](https://www.lazarus-ide.org/)
