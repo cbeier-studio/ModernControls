@@ -1,0 +1,36 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pt_BR\n"
+
+#: modernedit.rsmoderneditundo
+msgid "Undo"
+msgstr "Desfazer"
+
+#: modernedit.rsmoderneditredo
+msgid "Redo"
+msgstr "Refazer"
+
+#: modernedit.rsmoderneditcut
+msgid "Cut"
+msgstr "Recortar"
+
+#: modernedit.rsmoderneditcopy
+msgid "Copy"
+msgstr "Copiar"
+
+#: modernedit.rsmoderneditpaste
+msgid "Paste"
+msgstr "Colar"
+
+#: modernedit.rsmoderneditdelete
+msgid "Delete selection"
+msgstr "Excluir seleção"
+
+#: modernedit.rsmoderneditselectall
+msgid "Select all"
+msgstr "Selecionar tudo"
+
+#: modernedit.rsmoderneditinvalidvalue
+msgid "Invalid value"
+msgstr "Valor inválido"
