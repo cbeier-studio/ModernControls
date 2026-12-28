@@ -4,6 +4,7 @@
     <PathDelim Value="\"/>
     <Name Value="moderncontrols"/>
     <Type Value="RunAndDesignTime"/>
+    <Author Value="Christian Beier"/>
     <CompilerOptions>
       <Version Value="11"/>
       <PathDelim Value="\"/>

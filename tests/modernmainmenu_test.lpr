@@ -4,7 +4,74 @@ program ModernMainMenuTest;
 {$ASSERTIONS ON}
 
 uses
-  Interfaces, SysUtils, Forms, Classes, Menus, Graphics, Types, ModernPopupForm, ModernMainMenu, ModernThemeManager;
+  Interfaces, {$IFDEF LCLWin32}Windows,{$ENDIF} SysUtils, Forms, Classes, Menus, Graphics, Types, ModernPopupForm, ModernPopupMenu, ModernMainMenu, ModernThemeManager;
+
+type
+  TBranchTest = class(TModernPopupMenu)
+  public
+    procedure Check(Form: TForm; Root: TMenuItem);
+  end;
+
+procedure TBranchTest.Check(Form: TForm; Root: TMenuItem);
+var
+  Child: TMenuItem;
+begin
+  Child := Root[0];
+  PopupComponent := Form;
+  OpenMenuBranch(Root, 100, 100, True);
+  Assert(ActivePopupMenu = Self);
+  Assert(MenuBranch = Root);
+  Assert(Items.Count = 0);
+  Assert(Child.Parent = Root);
+  Close;
+  Assert(MenuBranch = nil);
+  Assert(Root[0] = Child);
+  OpenMenuBranch(Root, 100, 100, False);
+  Assert(ActivePopupMenu = Self);
+  Root.Free;
+  Assert(ActivePopupMenu <> Self);
+  Assert(MenuBranch = nil);
+end;
+
+{$IFDEF LCLWin32}
+procedure CheckWindowsBar(Form: TForm; Menu: TModernMainMenu);
+var
+  Second, Child: TMenuItem;
+  Info: Windows.MENUINFO;
+  Brush: Windows.LOGBRUSH;
+  procedure SendBarMessage(Index: Integer; Msg: Windows.UINT);
+  var
+    R: Windows.TRect;
+  begin
+    Assert(Windows.GetMenuItemRect(Form.Handle, Menu.Handle, Index, @R));
+    Windows.SendMessage(Form.Handle, Msg, Windows.HTMENU,
+      Windows.MakeLParam((R.Left + R.Right) div 2, (R.Top + R.Bottom) div 2));
+    Application.ProcessMessages;
+  end;
+begin
+  Second := TMenuItem.Create(Menu);
+  Second.Caption := '&View';
+  Menu.Items.Add(Second);
+  Child := TMenuItem.Create(Menu);
+  Child.Caption := 'Status bar';
+  Second.Add(Child);
+  Form.Show;
+  Application.ProcessMessages;
+  Info := Default(Windows.MENUINFO);
+  Info.cbSize := SizeOf(Info);
+  Info.fMask := Windows.MIM_BACKGROUND;
+  Assert(Windows.GetMenuInfo(Menu.Handle, @Info));
+  Assert(Windows.GetObject(Info.hbrBack, SizeOf(Brush), @Brush) <> 0);
+  Assert(Brush.lbColor = ColorToRGB(Menu.Color));
+  SendBarMessage(0, Windows.WM_NCLBUTTONDOWN);
+  Assert(ActivePopupMenu is TModernPopupMenu);
+  SendBarMessage(1, Windows.WM_NCMOUSEMOVE);
+  Assert(ActivePopupMenu is TModernPopupMenu);
+  SendBarMessage(1, Windows.WM_NCLBUTTONDOWN);
+  Assert(ActivePopupMenu = nil);
+  Second.Free;
+end;
+{$ENDIF}
 
 procedure CheckHighlight(Scale: Integer);
 var
@@ -32,6 +99,7 @@ var
   Manager: TModernThemeManager;
   Root, Command: TMenuItem;
   Stream: TMemoryStream;
+  Popup: TBranchTest;
 begin
   try
     Application.Initialize;
@@ -45,10 +113,10 @@ begin
       Menu := TModernMainMenu.Create(Form);
       Form.Menu := Menu;
       Assert(Form.Menu = Menu);
-      {$IFDEF LCLCocoa}
-      Assert(not Menu.OwnerDraw and not Assigned(Menu.OnDrawItem));
-      {$ELSE}
+      {$IFDEF LCLWin32}
       Assert(Menu.OwnerDraw and Assigned(Menu.OnDrawItem) and Assigned(Menu.OnMeasureItem));
+      {$ELSE}
+      Assert(not Menu.OwnerDraw and not Assigned(Menu.OnDrawItem));
       {$ENDIF}
       Manager := TModernThemeManager.Create(nil);
       Menu.ThemeManager := Manager;
@@ -72,6 +140,15 @@ begin
       Assert(CopyMenu.Items.Count = 1);
       Assert(CopyMenu.Items[0][0].Checked);
       Assert(CopyMenu.Items[0][0].Caption = Command.Caption);
+      {$IFDEF LCLWin32}
+      CheckWindowsBar(Form, Menu);
+      {$ENDIF}
+      Popup := TBranchTest.Create(nil);
+      try
+        Popup.Check(Form, Root);
+      finally
+        Popup.Free;
+      end;
     finally
       Stream.Free;
       Form.Free;

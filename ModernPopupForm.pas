@@ -14,7 +14,7 @@ type
   TModernPopupForm = class(TForm)
   private
     FOnOutsideWheel: TNotifyEvent;
-    FAnchorOrigin: TPoint;
+    FAnchorOrigin: Types.TPoint;
     FWatchingWheel, FWheelCloseQueued: Boolean;
     procedure WatchOutsideWheel;
     procedure StopWatchingOutsideWheel;
@@ -49,16 +49,16 @@ type
     procedure EraseBackground(DC: HDC); override;
     {$ENDIF}
   public
+    {$IFDEF LCLWin32}
+    procedure PrepareMainMenuFrame(const Frame: Types.TRect; Diameter: Integer);
+    {$ENDIF}
     class function ShadowMargin: Integer; static;
     procedure ApplyNativeFrame(const PopupBounds: Types.TRect); override;
     procedure ConfigureMaterial(Surface: TWinControl; UseMaterial: Boolean);
     function PaintMaterialTint(Surface: TWinControl; Tint: TColor): Boolean;
   end;
 
-procedure PaintMenuHighlight(C: TCanvas; const R: TRect; Color: TColor; Diameter: Integer);
-{$IFDEF LCLWin32}
-procedure StyleNativeMenuWindow(DC: LCLType.HDC; Border: TColor; Diameter: Integer);
-{$ENDIF}
+procedure PaintMenuHighlight(C: TCanvas; const R: Types.TRect; Color: TColor; Diameter: Integer);
 
 implementation
 
@@ -67,7 +67,7 @@ uses LMessages
   {$IFDEF LCLCocoa}, CocoaAll, CocoaWSForms, CocoaWindows, CocoaPrivate, WSLCLClasses, MacOSAll{$ENDIF}
   {$IFDEF LCLWin32}, Windows, CommCtrl{$ENDIF};
 
-procedure PaintMenuHighlight(C: TCanvas; const R: TRect; Color: TColor; Diameter: Integer);
+procedure PaintMenuHighlight(C: TCanvas; const R: Types.TRect; Color: TColor; Diameter: Integer);
 begin
   C.Brush.Style := bsSolid;
   C.Brush.Color := Color;
@@ -183,61 +183,24 @@ function DwmSetWindowAttribute(Window: LCLType.HWND; Attribute: DWORD;
   Value: Pointer; ValueSize: DWORD): LongInt; stdcall;
   external 'dwmapi.dll' name 'DwmSetWindowAttribute';
 
-function DwmGetWindowAttribute(Window: LCLType.HWND; Attribute: DWORD;
-  Value: Pointer; ValueSize: DWORD): LongInt; stdcall;
-  external 'dwmapi.dll' name 'DwmGetWindowAttribute';
-
-function SetFrameAttribute(Window: Windows.HWND; Attribute, Value: DWORD): Boolean;
-var
-  Current: DWORD;
-begin
-  if (DwmGetWindowAttribute(Window, Attribute, @Current, SizeOf(Current)) = 0)
-    and (Current = Value) then Exit(True);
-  Result := DwmSetWindowAttribute(Window, Attribute, @Value, SizeOf(Value)) = 0;
-end;
-
-function RoundPopupWindow(Window: Windows.HWND): Boolean;
+procedure TModernMenuPopupForm.PrepareMainMenuFrame(const Frame: Types.TRect; Diameter: Integer);
 const
   WindowCornerPreference = 33;
-  RoundSmall = 3;
-begin
-  Result := SetFrameAttribute(Window, WindowCornerPreference, RoundSmall);
-end;
-
-procedure StyleNativeMenuWindow(DC: LCLType.HDC; Border: TColor; Diameter: Integer);
-const
-  WindowBorderColor = 34;
+  RoundCorners = 2;
 var
-  Window: Windows.HWND;
-  NameBuffer: array[0..31] of WideChar;
-  Bounds: Types.TRect;
-  Clip, Current: Windows.HRGN;
+  Preference: DWORD;
+  Clip: Windows.HRGN;
 begin
-  // WM_DRAWITEM may also supply a memory DC or the form's DC.
-  Window := Windows.WindowFromDC(DC);
-  if (Window = 0) or
-    (Windows.GetClassNameW(Window, @NameBuffer[0], Length(NameBuffer)) <> 6) or
-    (WideString(PWideChar(@NameBuffer[0])) <> '#32768') then Exit;
-  if RoundPopupWindow(Window) then
-  begin
-    SetFrameAttribute(Window, WindowBorderColor, Graphics.ColorToRGB(Border));
-    Exit;
-  end;
-  // Older Windows versions lack the DWM corner preference.
-  if not Windows.GetWindowRect(Window, Bounds) then Exit;
-  Clip := Windows.CreateRoundRectRgn(0, 0, Bounds.Right - Bounds.Left + 1,
-    Bounds.Bottom - Bounds.Top + 1, Diameter, Diameter);
-  if Clip = 0 then Exit;
-  Current := Windows.CreateRectRgn(0, 0, 0, 0);
-  try
-    if (Current <> 0) and (Windows.GetWindowRgn(Window, Current) <> 0)
-      and Windows.EqualRgn(Current, Clip) then Exit;
-    // On success Windows owns the region. Avoid recursive painting.
-    if Windows.SetWindowRgn(Window, Clip, False) <> 0 then Clip := 0;
-  finally
-    if Current <> 0 then Windows.DeleteObject(Current);
-    if Clip <> 0 then Windows.DeleteObject(Clip);
-  end;
+  ApplyNativeFrame(Frame);
+  Preference := RoundCorners;
+  if DwmSetWindowAttribute(Handle, WindowCornerPreference,
+    @Preference, SizeOf(Preference)) = 0 then Exit;
+  // Use a region only on systems without DWM corners. A region disables
+  // the compositor's own rounded frame and shadow on Windows 11.
+  Clip := Windows.CreateRoundRectRgn(0, 0, Frame.Width + 1, Frame.Height + 1,
+    Diameter, Diameter);
+  if (Clip <> 0) and (Windows.SetWindowRgn(Handle, Clip, False) = 0) then
+    Windows.DeleteObject(Clip);
 end;
 
 function PopupSubclass(Window: Windows.HWND; Msg: Windows.UINT;
@@ -271,14 +234,19 @@ begin
 end;
 
 procedure TModernPopupForm.CreateWnd;
+const
+  WindowCornerPreference = 33;
+  RoundSmall = 3;
 var
+  Preference: DWORD;
   Style: LongInt;
 begin
   inherited CreateWnd;
   if not CommCtrl.SetWindowSubclass(Handle, @PopupSubclass, 1, 0) then Exit;
   Style := Windows.GetWindowLong(Handle, GWL_STYLE);
   Windows.SetWindowLong(Handle, GWL_STYLE, Style or WS_THICKFRAME);
-  RoundPopupWindow(Handle);
+  Preference := RoundSmall;
+  DwmSetWindowAttribute(Handle, WindowCornerPreference, @Preference, SizeOf(Preference));
   Windows.SetWindowPos(Handle, 0, 0, 0, 0, 0,
     SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
 end;
@@ -467,7 +435,7 @@ end;
 procedure TModernPopupForm.CheckAnchor(Sender: TObject; var Done: Boolean);
 var
   Anchor: TControl;
-  Origin: TPoint;
+  Origin: Types.TPoint;
 begin
   Anchor := TControl(Owner);
   Origin := Anchor.ClientToScreen(Types.Point(0, 0));

@@ -10,6 +10,9 @@ uses
 type
   TModernMainMenu = class(TMainMenu, IFPObserver)
   private
+    {$IFDEF LCLWin32}
+    FBarPopup: TObject;
+    {$ENDIF}
     FFont: TFont;
     FThemeManager: TModernThemeManager;
     FColors: array[0..4] of TColor;
@@ -18,10 +21,14 @@ type
     procedure RefreshMenu(Sender: TObject);
     procedure SetThemeManager(Value: TModernThemeManager);
     procedure FPOObservedChanged(ASender: TObject; Operation: TFPObservedOperation; Data: Pointer);
-    procedure MeasureEntry(Sender: TObject; C: TCanvas; var W, H: Integer);
-    procedure DrawEntry(Sender: TObject; C: TCanvas; R: TRect; State: TOwnerDrawState);
-    procedure Layout(Item: TMenuItem; C: TCanvas; out PPI, Pad, Slot, Row: Integer;
+    procedure MeasureEntry(Sender: TObject; C: Graphics.TCanvas; var W, H: Integer);
+    procedure DrawEntry(Sender: TObject; C: Graphics.TCanvas; R: Types.TRect; State: LCLType.TOwnerDrawState);
+    procedure Layout(Item: TMenuItem; C: Graphics.TCanvas; out PPI, Pad, Slot, Row: Integer;
       out Factor: Double; out List: TCustomImageList; out ImageWidth: Integer);
+  {$IFDEF LCLWin32}
+  protected
+    function GetHandle: LCLType.HMENU; override;
+  {$ENDIF}
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -39,7 +46,12 @@ type
 implementation
 
 uses
-  Math, Forms, Controls, LCLProc, LCLIntf, ModernButton, ModernPopupForm;
+  {$IFDEF LCLWin32}Windows, CommCtrl, ModernPopupMenu,{$ENDIF}
+  SysUtils, Math, Forms, Controls, LCLProc, LCLIntf, ModernButton, ModernPopupForm;
+
+{$IFDEF LCLWin32}
+{$I ModernMainMenuWin32.inc}
+{$ENDIF}
 
 constructor TModernMainMenu.Create(AOwner: TComponent);
 begin
@@ -52,7 +64,9 @@ begin
   FColors[2] := clHighlight;
   FColors[3] := clHighlightText;
   FColors[4] := clGrayText;
-  {$IFNDEF LCLCocoa}
+  {$IFDEF LCLWin32}
+  FBarPopup := TMainBranchPopup.Create(nil);
+  TMainBranchPopup(FBarPopup).FMenu := Self;
   OwnerDraw := True;
   OnMeasureItem := @MeasureEntry;
   OnDrawItem := @DrawEntry;
@@ -61,6 +75,9 @@ end;
 
 destructor TModernMainMenu.Destroy;
 begin
+  {$IFDEF LCLWin32}
+  FreeAndNil(FBarPopup);
+  {$ENDIF}
   if FThemeManager <> nil then
     FThemeManager.FPODetachObserver(Self);
   FFont.Free;
@@ -71,7 +88,12 @@ procedure TModernMainMenu.RefreshMenu(Sender: TObject);
 begin
   if OwnerDraw and (WindowHandle <> 0) and
     (ComponentState * [csLoading, csDestroying] = []) then
+  begin
+    {$IFDEF LCLWin32}
+    if FBarPopup <> nil then TMainBranchPopup(FBarPopup).UpdateBackground;
+    {$ENDIF}
     ItemChanged;
+  end;
 end;
 
 procedure TModernMainMenu.SetColor(Index: Integer; Value: TColor);
@@ -108,7 +130,7 @@ begin
   FFont.Assign(Value);
 end;
 
-procedure TModernMainMenu.Layout(Item: TMenuItem; C: TCanvas;
+procedure TModernMainMenu.Layout(Item: TMenuItem; C: Graphics.TCanvas;
   out PPI, Pad, Slot, Row: Integer; out Factor: Double;
   out List: TCustomImageList; out ImageWidth: Integer);
 var
@@ -145,7 +167,7 @@ begin
   end;
 end;
 
-procedure TModernMainMenu.MeasureEntry(Sender: TObject; C: TCanvas; var W, H: Integer);
+procedure TModernMainMenu.MeasureEntry(Sender: TObject; C: Graphics.TCanvas; var W, H: Integer);
 var
   Item: TMenuItem;
   PPI, Pad, Slot, ImageWidth: Integer;
@@ -165,8 +187,8 @@ begin
   if Item.IsLine then H := Pad;
 end;
 
-procedure TModernMainMenu.DrawEntry(Sender: TObject; C: TCanvas; R: TRect;
-  State: TOwnerDrawState);
+procedure TModernMainMenu.DrawEntry(Sender: TObject; C: Graphics.TCanvas; R: Types.TRect;
+  State: LCLType.TOwnerDrawState);
 var
   Item: TMenuItem;
   PPI, Pad, Slot, Row, ImageWidth, X, Y, Size, Flags: Integer;
@@ -200,10 +222,16 @@ begin
     Divider := Theme.EffectiveDividerColor;
   end;
   InBar := Item.IsInMenuBar;
-  Disabled := not Item.Enabled or (odDisabled in State);
-  Hot := not Disabled and not Item.IsLine and (State * [odSelected, odHotLight] <> []);
+  Disabled := not Item.Enabled or (LCLType.odDisabled in State);
+  Hot := not Disabled and not Item.IsLine and (State * [LCLType.odSelected, LCLType.odHotLight] <> []);
   {$IFDEF LCLWin32}
-  if not InBar then StyleNativeMenuWindow(C.Handle, Border, Pad);
+  if InBar and (FBarPopup <> nil) and not (csDesigning in ComponentState) then
+    with TMainBranchPopup(FBarPopup) do
+    begin
+      Attach(Self.WindowHandle, Self.Handle);
+      if Self.Items.VisibleIndexOf(Item) = 0 then PaintGaps(C.Handle);
+      Hot := Hot or (MenuBranch = Item);
+    end;
   {$ENDIF}
   C.Brush.Style := bsSolid;
   C.Brush.Color := Surface;
@@ -214,8 +242,9 @@ begin
   begin
     if InBar then
     begin
-      C.Brush.Color := Hover;
-      C.FillRect(R);
+      InflateRect(R, -Max(1, Pad div 4), -Max(1, Pad div 4));
+      PaintMenuHighlight(C, R, Hover, Pad);
+      InflateRect(R, Max(1, Pad div 4), Max(1, Pad div 4));
     end
     else
       PaintMenuHighlight(C, R, Hover, Pad);
@@ -251,7 +280,7 @@ begin
       Item.ImageIndex, ImageWidth, PPI, Factor, Item.Enabled);
   end
   else if Item.HasBitmap then
-    C.StretchDraw(Rect(X - Pad, Y - Pad, X + Pad, Y + Pad), Item.Bitmap);
+    C.StretchDraw(Types.Rect(X - Pad, Y - Pad, X + Pad, Y + Pad), Item.Bitmap);
   if Slot > 0 then Inc(R.Left, Slot + Pad);
   C.Brush.Style := bsClear;
   C.Font.Color := Ink;
@@ -268,7 +297,7 @@ begin
       Dec(R.Right, C.TextWidth(Shortcut) + Pad);
     end;
   end;
-  if odNoAccel in State then Flags := Flags or DT_HIDEPREFIX;
+  if LCLType.odNoAccel in State then Flags := Flags or DT_HIDEPREFIX;
   DrawText(C.Handle, PChar(Item.Caption), -1, R, Flags);
 end;
 

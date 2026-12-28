@@ -24,7 +24,7 @@ type
     FThemeManager: TModernThemeManager;
     FAutoClose, FAnimated: Boolean;
     FAutoCloseInterval: Cardinal;
-    FOnPrimaryButtonClick, FOnSecondaryButtonClick, FOnClose: TNotifyEvent;
+    FOnPrimaryButtonClick, FOnSecondaryButtonClick, FOnShow, FOnClose: TNotifyEvent;
     FPanel: TModernAlert;
     FTimer: TTimer;
     FState: (tsHidden, tsOpening, tsVisible, tsClosing);
@@ -63,6 +63,7 @@ type
     property SecondaryButton: TCaption read FSecondaryButton write FSecondaryButton;
     property OnPrimaryButtonClick: TNotifyEvent read FOnPrimaryButtonClick write FOnPrimaryButtonClick;
     property OnSecondaryButtonClick: TNotifyEvent read FOnSecondaryButtonClick write FOnSecondaryButtonClick;
+    property OnShow: TNotifyEvent read FOnShow write FOnShow;
     property OnClose: TNotifyEvent read FOnClose write FOnClose;
   end;
 
@@ -280,6 +281,7 @@ begin
   FPanel.Show;
   FPanel.BringToFront;
   Tick(nil);
+  if Assigned(FOnShow) then FOnShow(Self);
 end;
 
 procedure TModernToast.Close;

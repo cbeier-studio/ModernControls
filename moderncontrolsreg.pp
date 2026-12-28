@@ -7,14 +7,9 @@ interface
 uses
   Classes, SysUtils, TypInfo, Controls, Graphics, ImgList, ComponentEditors, PropEdits, GraphPropEdits, DBPropEdits, StdCtrls, ModernEdit, ModernCalendar,
   ModernButton, ModernBitButton, ModernCommandButton, ModernSplitButton, ModernEditButton, ModernSearchBox, ModernComboBox, ModernComboBoxEx, ModernColorBox, ModernColorGrid,
-  ModernDBEditButton, ModernDBNumberBox, ModernDBDateEdit, ModernDBTimeEdit,
-  ModernDBMemo, ModernDBComboBox, ModernDBText, ModernDBCheckBox, ModernDBLookupComboBox,
-  ModernDBDateTimeEdit, ModernDBListBox, ModernDBRating, ModernDBCalendar,
-    ModernDBSwitch, ModernDBChipsEdit, ModernDBChipsPanel,
-    ModernDBSliderEdit, ModernDBRadioGroup,
-  ModernListBox, ModernCheckList, ModernTreeView, ModernMaskEdit, ModernDBEdit, ModernNumberBox, ModernDateEdit, ModernScrollBox, ModernTimeEdit, ModernMemo,
+  ModernListBox, ModernCheckList, ModernTreeView, ModernMaskEdit, ModernNumberBox, ModernDateEdit, ModernScrollBox, ModernTimeEdit, ModernMemo,
   ModernCheckBox, ModernCheckGroup, ModernRadioButton, ModernRadioGroup, ModernBadge, ModernSwitch, ModernRating, ModernTabs, ModernHyperlink,
-  ModernProgressBar, ModernProgressRing, ModernSegmentedGauge, ModernCalendarHeatmap, ModernHeatmapBar,
+  ModernProgressBar, ModernProgressRing, ModernSegmentedGauge, ModernCalendarHeatmap, ModernHeatmapBar, ModernListView,
   ModernSlider, ModernScrollBar, ModernThemeManager,
   ModernChips, ModernPanel, ModernButtonPanel, ModernCard, ModernStatBox, ModernAlert, ModernToast, ModernAvatar, ModernBreadcrumb, ModernDivider, ModernNavDrawer,
   ModernTimeline, ModernStepper, ModernButtonGroup, ModernPopupMenu, ModernMainMenu, ModernLabel, ModernStatusBar, ModernTDINotebook,
@@ -55,33 +50,13 @@ uses
 {$R icons/modernexpandpanel_palette.res}
 {$R icons/modernsplitter_palette.res}
 {$R icons/modernlistbox_palette.res}
+{$R icons/modernlistview_palette.res}
 {$R icons/modernchecklist_palette.res}
 {$R icons/moderntreeview_palette.res}
 {$R icons/modernmaskedit_palette.res}
-{$R icons/moderndbedit_palette.res}
-{$R icons/moderndbeditbutton_palette.res}
-{$R icons/moderndbnumberbox_palette.res}
-{$R icons/moderndbdateedit_palette.res}
-{$R icons/moderndbtimeedit_palette.res}
-{$R icons/moderndbmemo_palette.res}
-{$R icons/moderndbcombobox_palette.res}
-{$R icons/moderndbtext_palette.res}
-{$R icons/moderndbcheckbox_palette.res}
-{$R icons/moderndbdatetimeedit_palette.res}
-{$R icons/moderndblistbox_palette.res}
-{$R icons/moderndbrating_palette.res}
-{$R icons/moderndbcalendar_palette.res}
-{$R icons/moderndbswitch_palette.res}
-{$R icons/moderndbchipsedit_palette.res}
-{$R icons/moderndbchipspanel_palette.res}
-{$R icons/moderndbslideredit_palette.res}
-{$R icons/moderndbradiogroup_palette.res}
-{$R icons/moderndblookupcombobox_palette.res}
-
 {$R icons/modernnumberbox_palette.res}
 {$R icons/moderndateedit_palette.res}
 {$R icons/moderntimeedit_palette.res}
-
 {$R icons/modernmemo_palette.res}
 {$R icons/modernparchmentedit_palette.res}
 {$R icons/modernparchmenttoolbar_palette.res}
@@ -317,8 +292,6 @@ begin
     RegisterPropertyEditor(GetPropInfo(TModernColorButton, PropName)^.PropType,
       TModernColorButton, PropName, THiddenPropertyEditor);
   RegisterPropertyEditor(TypeInfo(TCaption), TModernNumberBox, 'Text', THiddenPropertyEditor);
-  RegisterPropertyEditor(TypeInfo(string), TModernDBLookupComboBox, 'KeyField', TLookupFieldProperty);
-  RegisterPropertyEditor(TypeInfo(string), TModernDBLookupComboBox, 'ListField', TLookupFieldProperty);
   RegisterPropertyEditor(TypeInfo(TStrings), TModernComboBoxEx, 'Items', THiddenPropertyEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TModernComboExItem, 'ImageIndex',
     TModernComboExImageIndexEditor);
@@ -326,13 +299,11 @@ begin
     TModernComboExImageIndexEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TModernComboExItem, 'OverlayImageIndex',
     TModernComboExImageIndexEditor);
-  RegisterPropertyEditor(TypeInfo(TStrings), TModernDBLookupComboBox, 'Items', THiddenPropertyEditor);
-  RegisterPropertyEditor(TypeInfo(TComboBoxStyle), TModernDBLookupComboBox, 'Style', THiddenPropertyEditor);
-  RegisterPropertyEditor(TypeInfo(Boolean), TModernDBLookupComboBox, 'Sorted', THiddenPropertyEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TModernButtonGroupItem, 'ImageIndex',
     TModernImageIndexEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TModernEdit, 'ImageIndex', TModernImageIndexEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TModernEditButton, 'ButtonImageIndex', TModernImageIndexEditor);
+  RegisterPropertyEditor(TypeInfo(TImageIndex), TModernEditButton, 'ButtonDisabledImageIndex', TModernImageIndexEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TModernSearchBox, 'ButtonImageIndex', TModernImageIndexEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TModernSearchBox, 'ClearImageIndex', TModernImageIndexEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TModernChip, 'ImageIndex',
@@ -389,18 +360,11 @@ begin
     TModernDateEdit, TModernTimeEdit, TModernMemo, TModernChipsEdit, TModernParchmentEdit,
     TModernSliderEdit, TModernFileNameEdit, TModernDirectoryEdit, TModernDateTimeEdit
   ]);
-  RegisterComponents('ModernControls Data-aware', [
-    TModernDBEdit, TModernDBEditButton, TModernDBNumberBox, TModernDBDateEdit,
-    TModernDBTimeEdit, TModernDBMemo, TModernDBComboBox, TModernDBText,
-    TModernDBCheckBox, TModernDBLookupComboBox,
-    TModernDBDateTimeEdit, TModernDBListBox, TModernDBRating, TModernDBCalendar,
-    TModernDBSwitch, TModernDBChipsEdit, TModernDBChipsPanel,
-    TModernDBSliderEdit, TModernDBRadioGroup]);
   RegisterComponents('ModernControls Choices', [
     TModernCheckBox, TModernCheckGroup, TModernRadioButton, TModernRadioGroup, TModernSwitch, TModernRating
   ]);
   RegisterComponents('ModernControls Lists', [
-    TModernComboBox, TModernComboBoxEx, TModernColorBox, TModernColorGrid, TModernListBox, TModernCheckList, TModernTreeView, TModernChipsPanel
+    TModernComboBox, TModernComboBoxEx, TModernColorBox, TModernColorGrid, TModernListBox, TModernListView, TModernCheckList, TModernTreeView, TModernChipsPanel
   ]);
   RegisterComponents('ModernControls Gauges', [
     TModernProgressBar, TModernProgressRing, TModernSegmentedGauge,
@@ -426,4 +390,3 @@ end;
 
 
 end.
-

@@ -35,10 +35,17 @@ end;
 
 type
   TEvents = class
-    Count: Integer;
+    Count, ShowCount: Integer;
+    procedure Shown(Sender: TObject);
     procedure Closed(Sender: TObject);
     procedure Replace(Sender: TObject);
   end;
+
+procedure TEvents.Shown(Sender: TObject);
+begin
+  Assert(TModernToast(Sender).Visible);
+  Inc(ShowCount);
+end;
 
 procedure TEvents.Closed(Sender: TObject);
 begin
@@ -99,12 +106,15 @@ begin
       Stream.ReadComponent(CopyToast);
       Assert((CopyToast.PrimaryButton = 'Undo') and (CopyToast.Kind = makSuccess));
       CopyToast.Free;
+      Toast.OnShow := @Events.Shown;
       Toast.OnClose := @Events.Closed;
       Toast.OnPrimaryButtonClick := @Events.Replace;
       Toast.Show('Saved');
       Panel := TModernAlert(Host.Controls[0]);
       Assert(Panel.Visible and (Panel.Height > 58));
+      Assert(Events.ShowCount = 1);
       Press('Undo');
+      Assert(Events.ShowCount = 2);
       Assert(Toast.Visible and (Panel.Caption = 'Updated'));
       Press('Ignore');
       Toast.Close;

@@ -72,6 +72,10 @@ type
     procedure DispatchEntry(Data: PtrInt);
     procedure ClearEntries;
   protected
+    // Present a main-menu branch without moving or cloning its items.
+    procedure OpenMenuBranch(Item: TMenuItem; X, Y: Integer; SelectFirst: Boolean);
+    procedure SwitchMenuBranch(Step: Integer); virtual;
+    property MenuBranch: TMenuItem read FBranch;
     procedure DoPopup(Sender: TObject); override;
     procedure DoClose; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -234,7 +238,7 @@ begin
   if AComponent = FBranch then
   begin
     FBranch := nil;
-    HideLevel;
+    if ActivePopupMenu = Self then Close else HideLevel;
   end;
   if AComponent = FPending then
     FPending := nil;
@@ -296,6 +300,8 @@ begin
       Continue;
     FEntries[N].Item := Item;
     Item.FreeNotification(Self);
+    if (RootMenu.FBranch <> nil) and Item.Default then
+      FSurface.Canvas.Font.Style := FSurface.Font.Style + [fsBold];
     TextWidth := FSurface.Canvas.TextWidth(StripHotkey(Item.Caption));
     List := nil;
     if not Item.Checked then Item.GetImageList(List, ImageWidth);
@@ -318,6 +324,8 @@ begin
       Inc(Commands);
       CommandWidth := Max(CommandWidth, Max(TextWidth, ImageWidth) + 2 * Padding);
     end;
+    if (RootMenu.FBranch <> nil) and Item.Default then
+      FSurface.Canvas.Font.Style := FSurface.Font.Style;
     LabelWidth := Max(LabelWidth, TextWidth + ShortcutWidth);
     FWidth := Max(FWidth, LabelWidth + FIconWidth + Scale(48));
     Inc(N);
@@ -422,6 +430,11 @@ begin
       C.Pen.Color := Divider;
       C.Line(R.Left + Pad, Y, R.Right - Pad, Y);
       Continue;
+    end;
+    if RootMenu.FBranch <> nil then
+    begin
+      if Item.Default then C.Font.Style := FSurface.Font.Style + [fsBold]
+      else C.Font.Style := FSurface.Font.Style;
     end;
     C.Font.Color := Ink;
     if not Item.Enabled then
@@ -537,7 +550,7 @@ begin
   C.Pen.Width := Max(1, Scale(1));
   R := FSurface.ClientRect;
   {$IFDEF LCLWin32}
-  // DWM clips the surface to the window's RoundSmall corners.
+  // The window clips the menu surface before the first paint.
   C.Rectangle(R.Left, R.Top, R.Right, R.Bottom);
   {$ELSE}
   C.RoundRect(R.Left, R.Top, R.Right, R.Bottom, Scale(16), Scale(16));
@@ -617,6 +630,16 @@ procedure TModernPopupMenu.KeyMenu(Sender: TObject; var Key: Word; Shift: TShift
 var
   I, Step, Attempt: Integer;
 begin
+  if (RootMenu.FBranch <> nil) and (Key in [VK_LEFT, VK_RIGHT]) and
+    (((Key = VK_LEFT) and (FParentMenu = nil)) or
+     ((Key = VK_RIGHT) and (not CanSelect(FHot) or (FEntries[FHot].Item.Count = 0)))) then
+  begin
+    Step := 1;
+    if Key = VK_LEFT then Step := -1;
+    Key := 0;
+    RootMenu.SwitchMenuBranch(Step);
+    Exit;
+  end;
   I    := FHot;
   Step := 1;
   case Key of
@@ -662,7 +685,17 @@ begin
       Step := -1;
     VK_DOWN: ;
     else
+    begin
+      if RootMenu.FBranch <> nil then
+        for I := 0 to High(FEntries) do
+          if CanSelect(I) and IsAccel(Key, FEntries[I].Item.Caption) then
+          begin
+            Key := 0;
+            InvokeEntry(I);
+            Exit;
+          end;
       Exit;
+    end;
   end;
   Key := 0;
   if (I < 0) and (Step < 0) then
@@ -701,7 +734,7 @@ end;
 
 function TModernPopupMenu.LevelItems: TMenuItem;
 begin
-  if FParentMenu = nil then
+  if (FParentMenu = nil) and (FBranch = nil) then
     Result := Items
   else
     Result := FBranch;
@@ -765,6 +798,8 @@ begin
     WasOpening := Root.FOpening;
     Root.FOpening := True;
     try
+      if Root.FBranch <> nil then Item.Click;
+      if not Alive or ((Guard <> nil) and not Guard^) or (FChildMenu.FBranch <> Item) then Exit;
       FChildMenu.ShowLevel(Anchor.Right - 1, Anchor.Top, FForm, Anchor);
     finally
       if Alive and ((Guard = nil) or Guard^) then
@@ -935,6 +970,50 @@ begin
   PopUpAt(Anchor.Right, Anchor.Top, Anchor);
 end;
 
+procedure TModernPopupMenu.SwitchMenuBranch(Step: Integer);
+begin
+end;
+
+procedure TModernPopupMenu.OpenMenuBranch(Item: TMenuItem; X, Y: Integer; SelectFirst: Boolean);
+var
+  Alive: Boolean;
+  Key: Word;
+begin
+  if FOpening or (Item = nil) or not Item.Enabled or not Item.Visible then Exit;
+  if ActivePopupMenu = Self then Close;
+  FBranch := Item;
+  Item.FreeNotification(Self);
+  Alive := True;
+  FAlive := @Alive;
+  FOpening := True;
+  try
+    if ActivePopupMenu <> nil then ActivePopupMenu.Close;
+    if not Alive or (FBranch = nil) then Exit;
+    SetPopupPoint(Point(X, Y));
+    ReleaseCapture;
+    if not Alive or (FBranch = nil) then Exit;
+    DoPopup(Self);
+    if not Alive or (FBranch = nil) then Exit;
+    Item.Click;
+    if not Alive or (FBranch = nil) or not Item.Visible or not Item.Enabled or
+      (Item.Count = 0) then Exit;
+    if not (PopupComponent is TCustomForm) then Exit;
+    ShowLevel(X, Y, TCustomForm(PopupComponent), Rect(0, 0, 0, 0));
+    if Alive and FCustomOpen and SelectFirst then
+    begin
+      Key := VK_HOME;
+      KeyMenu(nil, Key, []);
+    end;
+  finally
+    if Alive then
+    begin
+      FOpening := False;
+      FAlive := nil;
+      if not FCustomOpen then ClearEntries;
+    end;
+  end;
+end;
+
 procedure TModernPopupMenu.PopUpAt(X, Y: Integer; const Anchor: TRect);
 var
   Alive, UseNative: Boolean;
@@ -1075,6 +1154,10 @@ begin
       Exit;
     InstallHooks;
   end;
+  {$IFDEF LCLWin32}
+  if RootMenu.FBranch <> nil then FForm.PrepareMainMenuFrame(Frame, Scale(16));
+  if ((Alive <> nil) and not Alive^) or not FCustomOpen then Exit;
+  {$ENDIF}
   FForm.Show;
   if ((Alive <> nil) and not Alive^) or not FCustomOpen then
     Exit;

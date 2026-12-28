@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Added
 
+- `TModernEditButton.ButtonDisabledImageIndex` seleciona a imagem do botão desabilitado no Inspetor de Objetos ou em execução.
+- `TModernToast.OnShow` sinaliza cada exibição, inclusive a substituição da mensagem.
+
+- `TModernListView` em **ModernControls Lists**, com moldura temática, cantos configuráveis, modos da lista LCL, ícone em três escalas e exemplo com colunas no demo.
+
 - `TModernToast` em **ModernControls Misc**, com ícone em três escalas, mensagens semânticas em seis posições, imagens, duas ações opcionais, animação e fechamento automático configuráveis. Na aba Feedback do demo, feche um alerta para usar **Undo** ou **Restore all**.
 - `TModernMainMenu` no ModernControls com itens de `TMainMenu`, tema no Win32, barra nativa no macOS, ícone de paleta e exemplo no demo.
 
@@ -117,7 +122,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Changed
 
-- No Win32, os menus suspensos de `TModernMainMenu` usam o destaque arredondado de `TModernPopupMenu`, atalhos em tom secundário e cantos arredondados quando a janela nativa é acessível.
+- No Windows, `TModernMainMenu` aplica o tema também à área livre da barra.
+  Desde o primeiro clique, menus e submenus usam as janelas de
+  `TModernPopupMenu`, com cantos preparados antes da exibição e sombra
+  fornecida pelo compositor. No macOS e no Linux, mantém o desenho nativo.
 
 - Novos NumberBox usam `ButtonWidth = 23`. O mínimo padrão é zero e `mntInteger` ignora as casas decimais.
 
@@ -164,6 +172,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
   soltar o puxador. O modo contínuo segue como padrão.
 
 ### Fixed
+
+- Em `TModernStatusBar`, o progresso linear com `ContentWidth = 0` acompanha a largura útil do painel. A prévia estática no designer evita deixar controles de progresso após trocar o tipo ou excluir o painel.
 
 - Corrigido o ciclo de redimensionamento do editor interno de
   `TModernChipsEdit` com altura automática em Cocoa.

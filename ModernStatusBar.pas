@@ -788,10 +788,14 @@ begin
       end;
     mspkProgressBar: VisualHeight := Min(VisualHeight, ScaleMetric(8, Height));
   end;
+  if (Panel.Kind = mspkProgressBar) and (Panel.ContentWidth = 0) then
+    VisualWidth := 0;
   Gap := 0;
   if Panel.Text <> '' then
     Gap := ScaleMetric(4, TextArea.Right - TextArea.Left - VisualWidth);
   TextWidth := Min(MeasureText(Panel), TextArea.Right - TextArea.Left - VisualWidth - Gap);
+  if (Panel.Kind = mspkProgressBar) and (Panel.ContentWidth = 0) then
+    VisualWidth := TextArea.Right - TextArea.Left - Gap - TextWidth;
   GroupWidth := VisualWidth + Gap + TextWidth;
   Start := TextArea.Left;
   case Panel.Alignment of
@@ -1025,6 +1029,9 @@ var
 begin
   if Panel.Kind in [mspkText, mspkIndicator] then
     Exit;
+  // The designer paints a static preview without a child control or timer.
+  if (Panel.Kind = mspkProgressBar) and (csDesigning in ComponentState) then
+    Exit;
   TextArea := Area;
   VisualArea := VisualBounds(Panel, TextArea);
   if IsRectEmpty(VisualArea) then
@@ -1232,6 +1239,27 @@ var
     Canvas.FillRect(Bounds);
   end;
 
+  procedure DrawProgressPreview(R: TRect);
+  var
+    Track, Ink: TColor;
+  begin
+    Track := clBtnShadow;
+    Ink := clHighlight;
+    if Palette <> nil then
+    begin
+      Track := Palette.SelectionColor;
+      Ink := Palette.EffectiveAccentColor;
+    end;
+    if Panel.Tone <> mbtNeutral then
+      Ink := ModernToneColor(Panel.Tone, Palette, PanelSurfaceColor(nil));
+    Fill(R, Track);
+    if Panel.Indeterminate then
+      InflateRect(R, -(R.Right - R.Left) div 3, 0)
+    else
+      R.Right := R.Left + Round((R.Right - R.Left) * (Panel.Value / Max(1, Panel.Max)));
+    if not IsRectEmpty(R) then Fill(R, Ink);
+  end;
+
   procedure DrawContent(Bounds: TRect; const Value: string; Alignment: TAlignment; Item: TModernStatusPanel);
   var
     Style: TTextStyle;
@@ -1394,6 +1422,9 @@ begin
     else
     begin
       Dot := VisualBounds(Panel, Area);
+      if (Panel.Kind = mspkProgressBar) and (csDesigning in ComponentState) and
+        not IsRectEmpty(Dot) then
+        DrawProgressPreview(Dot);
       if (Panel.Kind = mspkIndicator) and not IsRectEmpty(Dot) then
       begin
         DotColor := Background;

@@ -86,7 +86,7 @@ end;
 
 - **Native fallback**: When `OwnerDraw = True` or `IsRightToLeft = True`, `TModernPopupMenu` delegates to `inherited PopUp(X, Y)` so native OS rendering handles owner-drawn or RTL menus cleanly.
 - **Cocoa (macOS)**: Uses `TModernMenuPopupForm` (`ModernPopupForm.pas`) backed by a non-activating `TCocoaWindow` (`canBecomeKeyWindow = False`, `canBecomeMainWindow = False`), CoreAnimation rounded drop shadow (`ShadowMargin = 10`), optional `NSVisualEffectMaterialMenu` (`UseTranslucentMaterial = True`), and a local `NSEvent` monitor to dismiss reliably even when clicking native window title bars/chrome.
-- **Win32 (Windows)**: `TModernPopupForm` subclasses the popup window to apply Windows DWM `RoundSmall` corners (`DwmSetWindowAttribute` attribute `33`) and native drop shadows (`WS_THICKFRAME` with suppressed non-client resizing), while `PaintMenu` draws a crisp border aligned with the DWM corner clip.
+- **Win32 (Windows)**: `TModernPopupForm` subclasses the popup window to apply Windows DWM `RoundSmall` corners (`DwmSetWindowAttribute` attribute `33`) and native drop shadows (`WS_THICKFRAME` with suppressed non-client resizing), while `PaintMenu` draws the border. When presenting a `TModernMainMenu` branch, the window requests the larger rounded corners before showing. Standalone popups retain `RoundSmall`.
 
 ## See Also
 

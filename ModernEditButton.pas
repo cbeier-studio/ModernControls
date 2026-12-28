@@ -43,6 +43,8 @@ type
     procedure SetButtonCaption(const Value: TCaption);
     function GetButtonImageIndex: TImageIndex;
     procedure SetButtonImageIndex(Value: TImageIndex);
+    function GetButtonDisabledImageIndex: TImageIndex;
+    procedure SetButtonDisabledImageIndex(Value: TImageIndex);
     procedure SetButtonOnlyWhenFocused(AValue: Boolean);
     procedure SetButtonWidth(AValue: Integer);
     procedure ButtonVisibilityChanged(Sender: TObject);
@@ -72,6 +74,7 @@ type
     property ButtonHint: TTranslateString read GetButtonHint write SetButtonHint stored False;
     property ButtonCaption: TCaption read GetButtonCaption write SetButtonCaption stored False;
     property ButtonImageIndex: TImageIndex read GetButtonImageIndex write SetButtonImageIndex stored False;
+    property ButtonDisabledImageIndex: TImageIndex read GetButtonDisabledImageIndex write SetButtonDisabledImageIndex stored False;
     property ButtonShortCut: TShortCut read FButtonShortCut write FButtonShortCut default VK_F4;
     property OnButtonClick: TNotifyEvent read FOnButtonClick write FOnButtonClick;
     property ButtonOnlyWhenFocused: Boolean read FButtonOnlyWhenFocused
@@ -258,6 +261,19 @@ procedure TModernEditButton.SetButtonImageIndex(Value: TImageIndex);
 begin
   if FButton = nil then Exit;
   FButton.ImageIndex := Value;
+  LeadingImageChanged(Self);
+end;
+
+function TModernEditButton.GetButtonDisabledImageIndex: TImageIndex;
+begin
+  Result := -1;
+  if FButton <> nil then Result := FButton.DisabledImageIndex;
+end;
+
+procedure TModernEditButton.SetButtonDisabledImageIndex(Value: TImageIndex);
+begin
+  if FButton = nil then Exit;
+  FButton.DisabledImageIndex := Value;
   LeadingImageChanged(Self);
 end;
 
