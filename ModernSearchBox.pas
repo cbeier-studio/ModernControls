@@ -77,7 +77,7 @@ type
 implementation
 
 uses
-  Graphics, Forms, Math, TypInfo, ModernComponentGuard;
+  Graphics, Forms, Math, TypInfo, LazUTF8, ModernComponentGuard;
 
 resourcestring
   SClearSearch = 'Clear search';
@@ -491,6 +491,9 @@ begin
 end;
 
 procedure TModernSearchBox.KeyDown(var Key: Word; Shift: TShiftState);
+var
+  KeyMessage: TLMKey;
+  Guard: TModernComponentGuard;
 begin
   inherited KeyDown(Key, Shift);
   if (Shift <> []) or not Enabled then
@@ -499,7 +502,21 @@ begin
     VK_RETURN:
     begin
       Key := 0;
-      ExecuteSearch;
+      // Consuming Enter here suppresses CN_CHAR. Allow KeyPreview and
+      // OnKeyPress to veto the search before updating the history.
+      KeyMessage := Default(TLMKey);
+      KeyMessage.CharCode := VK_RETURN;
+      Guard := TModernComponentGuard.Create(Self);
+      try
+        if DoKeyPress(KeyMessage) or (Guard.Target = nil) then Exit;
+        if KeyMessage.CharCode = VK_RETURN then
+          ExecuteSearch
+        else if (KeyMessage.CharCode >= 32) and (KeyMessage.CharCode <> 127)
+          and Enabled and not ReadOnly then
+          SelText := UnicodeToUTF8(KeyMessage.CharCode);
+      finally
+        Guard.Free;
+      end;
     end;
     VK_ESCAPE:
       if FShowClearButton and not ReadOnly and (Text <> '') then

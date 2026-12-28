@@ -460,7 +460,7 @@ type
 
 implementation
 
-uses ModernButton, Forms
+uses ModernButton, Forms, ModernComponentGuard
   {$IF defined(MSWINDOWS) and defined(LCLWin32)}
   , Windows, CommCtrl
 {$ENDIF}
@@ -3310,13 +3310,37 @@ end;
 procedure TModernEdit.UTF8KeyPress(var UTF8Key: TUTF8Char);
 var
   S: string;
+  KeyMessage: TLMKey;
+  Guard: TModernComponentGuard;
 begin
   FPendingHighSurrogate := 0;
-  inherited UTF8KeyPress(UTF8Key);
-  if (UTF8Key = '') or (Ord(UTF8Key[1]) < 32) or (UTF8Key = #127) then
-    Exit;
-  S := UTF8Key;
-  UTF8Key := '';
+  Guard := TModernComponentGuard.Create(Self);
+  try
+    inherited UTF8KeyPress(UTF8Key);
+    if Guard.Target = nil then
+    begin
+      UTF8Key := '';
+      Exit;
+    end;
+    if (UTF8Key = '') or (Ord(UTF8Key[1]) < 32) or (UTF8Key = #127) then
+      Exit;
+    S := UTF8Key;
+    // Consuming the input suppresses CN_CHAR. Run its LCL KeyPreview and
+    // KeyPress path once for printable ASCII, never for individual UTF-8 bytes.
+    UTF8Key := '';
+    if (Length(S) = 1) and (Ord(S[1]) < 127) then
+    begin
+      KeyMessage := Default(TLMKey);
+      KeyMessage.CharCode := Ord(S[1]);
+      if DoKeyPress(KeyMessage) or (Guard.Target = nil) then
+        Exit;
+      if (KeyMessage.CharCode < 32) or (KeyMessage.CharCode = 127) then
+        Exit;
+      S := UnicodeToUTF8(KeyMessage.CharCode);
+    end;
+  finally
+    Guard.Free;
+  end;
   if not Enabled then
     Exit;
   if FReadOnly then

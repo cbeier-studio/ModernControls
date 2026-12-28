@@ -91,6 +91,7 @@ type
     function GetSelText: string;
     procedure SetSelStart(AValue: Integer);
     procedure SetSelLength(AValue: Integer);
+    procedure InsertTypedKey(const Value: TUTF8Char);
     procedure SetSelText(const AValue: string);
     procedure ReplaceRange(AStart, ALength: Integer; const AValue: string);
     procedure ApplyValue(const AValue: string; AAnchor, ACaret: Integer; AFromLines: Boolean = False);
@@ -195,7 +196,7 @@ type
 
 implementation
 
-uses ModernButton;
+uses ModernButton, ModernComponentGuard;
 
 function TModernMemo.GetThemeManager: TModernThemeManager;
 begin
@@ -1332,29 +1333,67 @@ begin
         if (Key = VK_DELETE) and (Position < High(FBoundaries)) then
           ReplaceRange(FCaret, FBoundaries[Position + 1] - FCaret, '');
       end;
-    VK_RETURN:
-      if FWantReturns and not Command then
-        SelText := #10
-      else
+    VK_RETURN, VK_TAB:
+      begin
+        if Command or ((Key = VK_RETURN) and not FWantReturns) or
+          ((Key = VK_TAB) and (not FWantTabs or Extend)) then
+          Exit;
+        // Consume before callbacks, just as for printable UTF-8 input.
+        Target := Key;
+        Key := 0;
+        InsertTypedKey(Chr(Target));
         Exit;
-    VK_TAB:
-      if FWantTabs and not Command and not Extend then
-        SelText := #9
-      else
-        Exit;
+      end;
     else
       Exit;
   end;
   Key := 0;
 end;
 
-procedure TModernMemo.UTF8KeyPress(var UTF8Key: TUTF8Char);
+procedure TModernMemo.InsertTypedKey(const Value: TUTF8Char);
+var
+  KeyMessage: TLMKey;
+  Guard: TModernComponentGuard;
 begin
-  inherited UTF8KeyPress(UTF8Key);
-  if (UTF8Key <> '') and (UTF8Key[1] >= ' ') and (UTF8Key[1] <> #127) then
+  if Length(Value) <> 1 then
   begin
-    SelText := UTF8Key;
+    SelText := Value;
+    Exit;
+  end;
+  KeyMessage := Default(TLMKey);
+  KeyMessage.CharCode := Ord(Value[1]);
+  Guard := TModernComponentGuard.Create(Self);
+  try
+    if DoKeyPress(KeyMessage) or (Guard.Target = nil) then Exit;
+    case KeyMessage.CharCode of
+      13: if FWantReturns then SelText := #10;
+      9: if FWantTabs then SelText := #9;
+      32..126, 128..255: SelText := UnicodeToUTF8(KeyMessage.CharCode);
+    end;
+  finally
+    Guard.Free;
+  end;
+end;
+
+procedure TModernMemo.UTF8KeyPress(var UTF8Key: TUTF8Char);
+var
+  Value: TUTF8Char;
+  Guard: TModernComponentGuard;
+begin
+  Guard := TModernComponentGuard.Create(Self);
+  try
+    inherited UTF8KeyPress(UTF8Key);
+    if Guard.Target = nil then
+    begin
+      UTF8Key := '';
+      Exit;
+    end;
+    if (UTF8Key = '') or (UTF8Key[1] < ' ') or (UTF8Key[1] = #127) then Exit;
+    Value := UTF8Key;
     UTF8Key := '';
+    InsertTypedKey(Value);
+  finally
+    Guard.Free;
   end;
 end;
 

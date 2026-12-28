@@ -173,6 +173,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Fixed
 
+- `TModernMemo.OnKeyPress` recebe ASCII imprimível e as teclas Enter e Tab tratadas pelo memo, com suporte a veto e substituição.
+- `TModernSearchBox.OnKeyPress` recebe `#13` antes da pesquisa por Enter. Atribuir `#0` cancela a busca explícita e a inclusão no histórico.
+
+- `TModernEdit` e descendentes passam a encaminhar ASCII imprimível a `OnKeyPress`, respeitando `KeyPreview`, substituição e cancelamento com `#0` sem duplicar a inserção.
+
 - Em `TModernStatusBar`, o progresso linear com `ContentWidth = 0` acompanha a largura útil do painel. A prévia estática no designer evita deixar controles de progresso após trocar o tipo ou excluir o painel.
 
 - Corrigido o ciclo de redimensionamento do editor interno de
